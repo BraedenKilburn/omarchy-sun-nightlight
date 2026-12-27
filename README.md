@@ -83,7 +83,7 @@ To see the times it picked, run `journalctl --user -u sun-nightlight`.
 
 ### Build it yourself
 
-This needs [Blood](https://github.com/anomalyco/blood) 0.0.24 and Clang 16 or newer. Do this in place of step 2:
+This needs [Blood](https://github.com/anomalyco/blood), in the version `package.blood` names, and Clang 16 or newer. Do this in place of step 2:
 
 ```sh
 git clone https://github.com/BraedenKilburn/omarchy-sun-nightlight

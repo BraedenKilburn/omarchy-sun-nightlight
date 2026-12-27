@@ -9,7 +9,6 @@ permissions:
   contents: write
 
 env:
-  BLOOD: 0.0.24
   GH_TOKEN: ${{ github.token }}
   TAG: ${{ github.ref_name }}
 
@@ -34,21 +33,24 @@ jobs:
     strategy:
       matrix:
         include:
-          - { arch: x86_64, runner: ubuntu-24.04, blood: x86_64, sha: e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94 }
-          - { arch: aarch64, runner: ubuntu-24.04-arm, blood: arm64, sha: 668b100fa33ad18a6ecd06977bf758c0c24eccdcdf2ea8f813d37d83c7f483d9 }
+          - { arch: x86_64, runner: ubuntu-24.04, blood: x86_64 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, blood: arm64 }
     runs-on: ${{ matrix.runner }}
     env:
       # Blood's x86_64 default needs AVX2, which older laptops don't have.
       BLOOD_CPU: generic
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blood
+      - name: Install the Blood version that package.blood pins
         run: |
-          file=blood-$BLOOD-linux-${{ matrix.blood }}.tar.gz
-          curl -fsSLo "$RUNNER_TEMP/$file" "https://github.com/anomalyco/blood/releases/download/v$BLOOD/$file"
-          echo "${{ matrix.sha }}  $RUNNER_TEMP/$file" | sha256sum -c
+          version=$(sed -n 's/^ *toolchain: "\(.*\)"$/\1/p' package.blood)
+          [ -n "$version" ] || { echo "package.blood has no toolchain"; exit 1; }
+          file=blood-$version-linux-${{ matrix.blood }}.tar.gz
           mkdir "$RUNNER_TEMP/blood"
-          tar xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/blood"
+          cd "$RUNNER_TEMP"
+          gh release download "v$version" -R anomalyco/blood -p "$file" -p SHA256SUMS.txt
+          grep -F "  $file" SHA256SUMS.txt | sha256sum -c
+          tar xzf "$file" -C blood
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
       - run: clang --version
       - run: blood check
