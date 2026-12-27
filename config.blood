@@ -1,12 +1,16 @@
 namespace config
 
-/// `hyprsunset.conf` doesn't have the profile whose time should be set.
+/// Why `hyprsunset.conf` doesn't have one day and one night profile to set.
 @derive(Copy, Eq, Show)
-pub enum Missing {
-    /// No profile with `identity = true`.
-    Day
-    /// No profile with a `temperature`.
-    Night
+pub enum BadProfiles {
+    /// No profile has a `time` and `identity`.
+    NoDay
+    /// No profile has a `time` and `temperature`.
+    NoNight
+    /// Several profiles have a `time` and `identity`.
+    ManyDays
+    /// Several profiles have a `time` and `temperature`.
+    ManyNights
 }
 
 /// The setting's name on a `name = value` line, or "" for comments and everything else.
@@ -19,7 +23,7 @@ priv fn key(line: str) -> str {
 
 /// `text` with the day profile (`identity`) starting at `sunrise` and the night profile
 /// (`temperature`) at `sunset`, both `HH:MM`. Every other line is kept as it is.
-pub fn set_times(text: str, sunrise: str, sunset: str) -> str fails { Missing } {
+pub fn set_times(text: str, sunrise: str, sunset: str) -> str fails { BadProfiles } {
     let lines = text.split("\n")
     let has_day = false
     let has_night = false
@@ -42,9 +46,11 @@ pub fn set_times(text: str, sunrise: str, sunset: str) -> str fails { Missing } 
         } else if trimmed == "}" {
             if time_line is .Some(at) {
                 if is_night {
+                    if has_night { fail .ManyNights }
                     lines[at] = "    time = $sunset"
                     has_night = true
                 } else if is_day {
+                    if has_day { fail .ManyDays }
                     lines[at] = "    time = $sunrise"
                     has_day = true
                 }
@@ -52,7 +58,7 @@ pub fn set_times(text: str, sunrise: str, sunset: str) -> str fails { Missing } 
             time_line = .None
         }
     }
-    if !has_day { fail .Day }
-    if !has_night { fail .Night }
+    if !has_day { fail .NoDay }
+    if !has_night { fail .NoNight }
     std.text.join(lines, "\n")
 }

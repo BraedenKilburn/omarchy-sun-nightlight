@@ -1,5 +1,7 @@
 [Unit]
 Description=Set Night Light's schedule to today's sunset and sunrise
+# At login, WAYLAND_DISPLAY isn't set until this finishes, and a failed condition isn't retried.
+After=wayland-session-waitenv.service
 Before=hyprsunset.service
 ConditionEnvironment=WAYLAND_DISPLAY
 

@@ -17,6 +17,19 @@ priv fn clock_time(t: std.time.Timestamp) -> str needs { std.sys.Clock } fails {
     std.time.format_civil(std.time.local(rounded)?, "%H:%M")
 }
 
+/// Asks systemd to restart hyprsunset, without waiting for it. Waiting would hang at login, where
+/// hyprsunset.service itself waits for this program.
+priv fn restart_hyprsunset() needs { std.sys.Process } fails { Problem } {
+    let restart = std.sys.command("systemctl")
+    restart.args = ["--user", "--no-block", "restart", "hyprsunset.service"]
+    let done = std.sys.Process.run_status(restart) catch {
+        std.sys.IoError { .. } => fail Problem { message: "couldn't run systemctl" }
+    }
+    if !(done.status is .Code(0)) {
+        fail Problem { message: "couldn't restart hyprsunset: ${done.stderr.trim()}" }
+    }
+}
+
 /// Puts the next sunrise and sunset into `hyprsunset.conf`, and restarts hyprsunset if that
 /// changed it.
 pub fn update(home: str) -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { Problem, std.sys.IoError, std.Malformed } {
@@ -35,21 +48,23 @@ pub fn update(home: str) -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Proce
     let sunrise = clock_time(rise)?
     let sunset = clock_time(set)?
 
-    let conf_path = std.path.join(home, ".config/hypr/hyprsunset.conf")
+    // Writing replaces the file, so a link has to be followed first to stay a link.
+    let conf_path = std.sys.Fs.resolve(std.path.join(home, ".config/hypr/hyprsunset.conf"))?
     let old = std.sys.Fs.read_text(conf_path)?
     let new = config.set_times(old, sunrise, sunset) catch {
-        config.Missing.Day => fail Problem { message: "no profile with a time and identity in $conf_path" }
-        config.Missing.Night => fail Problem { message: "no profile with a time and temperature in $conf_path" }
+        config.BadProfiles.NoDay => fail Problem { message: "no profile with a time and identity in $conf_path" }
+        config.BadProfiles.NoNight => fail Problem { message: "no profile with a time and temperature in $conf_path" }
+        config.BadProfiles.ManyDays => fail Problem { message: "more than one profile with a time and identity in $conf_path; keep one" }
+        config.BadProfiles.ManyNights => fail Problem { message: "more than one profile with a time and temperature in $conf_path; keep one" }
     }
     if new == old { return "sunrise $sunrise, sunset $sunset: unchanged" }
     std.sys.write_text(conf_path, new)?
-
-    // Not waiting matters at login, where hyprsunset.service itself waits for this program.
-    let restart = std.sys.command("systemctl")
-    restart.args = ["--user", "--no-block", "restart", "hyprsunset.service"]
-    let done = std.sys.Process.run_status(restart)?
-    if !(done.status is .Code(0)) {
-        fail Problem { message: "couldn't restart hyprsunset: ${done.stderr.trim()}" }
+    restart_hyprsunset() catch {
+        Problem { message } => {
+            // With the new times in place, the next run would see nothing to do and never retry.
+            std.sys.write_text(conf_path, old)?
+            fail Problem { message }
+        }
     }
     "sunrise $sunrise, sunset $sunset: updated"
 }

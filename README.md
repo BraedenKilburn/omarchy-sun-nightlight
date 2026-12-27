@@ -12,7 +12,8 @@ and sunset, all year.
 - **Uses the location you already set** for Omarchy's weather.
 - **Works offline.** It calculates the sun's position with NOAA's solar equations.
 - **Keeps the Night Light toggle working**, and the bar icon up to date.
-- **Leaves your config alone**, apart from the two `time` lines.
+- **Leaves your config alone**, apart from the two `time` lines. It works with one day and one night profile, and a
+  symlinked config stays a symlink.
 
 ## Why Blood?
 
@@ -87,6 +88,8 @@ To see the times it picked, run `journalctl --user -u sun-nightlight`.
 - **Change the warmth** with `temperature` in `~/.config/hypr/hyprsunset.conf`, then run
   `systemctl --user restart hyprsunset`.
 - **After moving**, set the new weather location and run `systemctl --user start sun-nightlight`.
+- **After `omarchy refresh hyprsunset`**, repeat step 3 of the install and run `systemctl --user start sun-nightlight`.
+  That command puts back Omarchy's own config, which has no night profile.
 
 ## How it works
 
@@ -95,7 +98,7 @@ To see the times it picked, run `journalctl --user -u sun-nightlight`.
 | `sun-nightlight` | Works out the next sunrise and sunset, writes them to `hyprsunset.conf`, and restarts hyprsunset if they changed |
 | `sun-nightlight.timer` | Runs it every day at noon, or on waking if the computer slept through noon. It also runs at login |
 | `hyprsunset.service` | Comes with hyprsunset, and does the switching |
-| `sun-nightlight-icon.service` | Watches hyprsunset's log and refreshes the bar icon after each switch |
+| `sun-nightlight-icon.service` | Watches hyprsunset's log and refreshes the bar icon after each switch, and once a minute in case it missed one |
 
 If the sun doesn't rise or set in the next day, the schedule is left as it was.
 

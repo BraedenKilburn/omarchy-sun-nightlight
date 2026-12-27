@@ -1,0 +1,52 @@
+namespace sun_nightlight.tests
+
+const CONF: str = "/home/me/.config/hypr/hyprsunset.conf"
+const OLD: str = "profile {\n    time = 07:00\n    identity = true\n}\nprofile {\n    time = 20:00\n    temperature = 4000\n}\n"
+
+/// A `systemctl` that ends with `code`.
+priv layer Systemctl(code: u8): std.sys.Process {
+    fn run_status(_cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        std.sys.Output { status: .Code(code), stdout: "", stderr: "no bus\n" }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { "" }
+    fn pid() -> u32 { 1 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } {}
+    fn ignore_sigpipe() {}
+    fn exit(_code: u8) {}
+}
+
+/// A home in New York whose config is at `conf`.
+priv fn set_up(conf: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("/home/me/.local/state/omarchy/settings")?
+    std.sys.Fs.make_dir_all("/home/me/.config/hypr")?
+    std.sys.Fs.make_dir_all("/home/me/dotfiles")?
+    std.sys.write_text("/home/me/.local/state/omarchy/settings/weather.json", "{\"latitude\":40.7128,\"longitude\":-74.006}")?
+    std.sys.write_text(conf, OLD)?
+}
+
+test "a failed restart leaves the old times, so the next run tries again" {
+    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+        set_up(CONF)?
+        provide { Systemctl(1) } {
+            let first: Option<str> = try sun_nightlight.update("/home/me")
+            assert first is .None
+        }
+        assert std.sys.Fs.read_text(CONF)? == OLD
+        provide { Systemctl(0) } {
+            assert sun_nightlight.update("/home/me")?.contains("updated")
+            assert sun_nightlight.update("/home/me")?.contains("unchanged")
+        }
+        assert std.sys.Fs.read_text(CONF)? != OLD
+    }
+}
+
+test "a linked config stays a link" {
+    let target = "/home/me/dotfiles/hyprsunset.conf"
+    provide { std.sys.MemFs, std.sys.Clock.Fixed, Systemctl(0) } {
+        set_up(target)?
+        std.sys.Fs.symlink(target, CONF)?
+        assert sun_nightlight.update("/home/me")?.contains("updated")
+        assert std.sys.Fs.read_link(CONF)? == target
+        assert std.sys.Fs.read_text(target)? != OLD
+    }
+}

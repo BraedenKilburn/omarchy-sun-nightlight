@@ -1,13 +1,16 @@
 [Unit]
 Description=Refresh Omarchy's Night Light icon when hyprsunset switches
 PartOf=graphical-session.target
+# At login, these variables aren't set until this finishes, and a failed condition isn't retried.
+After=wayland-session-waitenv.service
 Before=hyprsunset.service
 ConditionEnvironment=OMARCHY_PATH
 ConditionEnvironment=WAYLAND_DISPLAY
 
 [Service]
 # hyprsunset logs a line just before each switch, but tells no one else. The sleep lets it finish.
-ExecStart=/bin/sh -c 'journalctl --user -u hyprsunset.service -f -n 0 -o cat | while read -r line; do case "$$line" in *"Switched to new profile"*|*"Applying profile"*) sleep 1; /usr/bin/omarchy-shell -q nightlight refresh;; esac; done'
+# A copy started outside hyprsunset.service isn't in this log, so refresh after a quiet minute too.
+ExecStart=/bin/bash -c 'journalctl --user -u hyprsunset.service -f -n 0 -o cat | while read -r -t 60 line || (($$? > 128)); do case "$$line" in *"Switched to new profile"*|*"Applying profile"*) sleep 1;; ?*) continue;; esac; /usr/bin/omarchy-shell -q nightlight refresh; done'
 Restart=always
 RestartSec=3
 

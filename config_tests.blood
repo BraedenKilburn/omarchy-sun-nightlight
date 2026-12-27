@@ -9,5 +9,17 @@ test "sets both times and keeps everything else" {
 
 test "refuses a file with no night profile" {
     let r = try config.set_times("profile {\n    time = 07:00\n    identity = true\n}\n", "07:19", "16:35")
-    assert r is .Err(config.Missing.Night)
+    assert r is .Err(config.BadProfiles.NoNight)
+}
+
+test "refuses to choose between two night profiles" {
+    let text = "profile {\n    time = 07:00\n    identity = true\n}\nprofile {\n    time = 20:00\n    temperature = 4000\n}\nprofile {\n    time = 23:00\n    temperature = 3000\n}\n"
+    let r = try config.set_times(text, "07:19", "16:35")
+    assert r is .Err(config.BadProfiles.ManyNights)
+}
+
+test "refuses to choose between two day profiles" {
+    let text = "profile {\n    time = 07:00\n    identity = true\n}\nprofile {\n    time = 09:00\n    identity = true\n}\nprofile {\n    time = 20:00\n    temperature = 4000\n}\n"
+    let r = try config.set_times(text, "07:19", "16:35")
+    assert r is .Err(config.BadProfiles.ManyDays)
 }
