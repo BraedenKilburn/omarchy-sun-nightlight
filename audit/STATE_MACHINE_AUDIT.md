@@ -10,7 +10,7 @@ to it.
 
 | Finding | Fix | Checked by |
 |---|---|---|
-| F1, F2 | `After=wayland-session-waitenv.service` in both units | Throwaway units in this machine's systemd: without `After=` the unit was skipped, with it the unit ran. Not yet by a real login |
+| F1, F2 | `After=wayland-session-waitenv.service` in both units | Throwaway units in this machine's systemd: without `After=` the unit was skipped, with it the unit ran. Then two real logins on 2026-12-26: neither unit was skipped |
 | F3 | More than one day or night profile is refused with a clear message, and the file is left alone | Two tests in `config_tests.blood` |
 | F4 | The link is followed before writing | A test in `main_tests.blood`, and the built program: the link and the file's mode were kept |
 | F5 | The watcher also refreshes after each quiet minute | The real unit under systemd, with a 4 second wait and a stand-in for the refresh command |
@@ -51,7 +51,7 @@ This machine hadn't logged in since the units were installed, so F1 and F2 hadn'
   starts, finds no `WAYLAND_DISPLAY`, and skips it. If noon was missed, the timer (`Persistent=true`) fires at that same
   moment, so its run is skipped too. The next chance is noon, if the computer is on or asleep then. Without that, the
   schedule drifts further from the real times each day.
-- **How it was checked:** Not seen for this unit, which has not been through a login yet. In this boot's journal:
+- **How it was checked:** Not seen for this unit, which had not been through a login at the time. In this boot's journal:
 
   | Seconds after boot | Event |
   |---|---|
@@ -178,8 +178,8 @@ To run one again: `npx everystate -config LoginStart.cfg LoginStart.tla` in `aud
 
 ## Not covered
 
-- **A real login.** The F1 and F2 fixes were checked with stand-in units. Installing them and logging in again would
-  confirm it.
+- **A cold boot.** The F1 and F2 fixes were confirmed by logging out and in, which keeps the same systemd user manager
+  running. A restart starts a new one.
 - **Solar maths.** Its existing tests pass, but the days when polar day or night begins and ends weren't checked.
 - **Bugs inside hyprsunset, Omarchy or systemd.** Their code was read only where this project depends on it.
 - **`docs/demo.ts`**, which only draws the README animation.

@@ -1,0 +1,64 @@
+# Pushing a tag such as v0.2.0 builds the program for both architectures and drafts a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  BLOOD: 0.0.24
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draft the release from the changelog
+        run: |
+          version=${TAG#v}
+          grep -qF "version: \"$version\"" package.blood || { echo "package.blood isn't at $version"; exit 1; }
+          awk -v start="## $version " 'index($0, start) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md |
+            # GitHub shows line breaks in release notes, so join the wrapped lines.
+            awk '/^$/ || /^[#-]/ { if (line) print line; line = $0; if (!$0) print ""; next } { sub(/^ +/, ""); line = line ? line " " $0 : $0 } END { print line }' |
+            sed "s|](README.md|](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/README.md|" > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has nothing for $version"; exit 1; }
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file notes.md
+
+  build:
+    needs: draft
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04, blood: x86_64, sha: e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm, blood: arm64, sha: 668b100fa33ad18a6ecd06977bf758c0c24eccdcdf2ea8f813d37d83c7f483d9 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      # Blood's x86_64 default needs AVX2, which older laptops don't have.
+      BLOOD_CPU: generic
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        run: |
+          file=blood-$BLOOD-linux-${{ matrix.blood }}.tar.gz
+          curl -fsSLo "$RUNNER_TEMP/$file" "https://github.com/anomalyco/blood/releases/download/v$BLOOD/$file"
+          echo "${{ matrix.sha }}  $RUNNER_TEMP/$file" | sha256sum -c
+          mkdir "$RUNNER_TEMP/blood"
+          tar xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+      - run: clang --version
+      - run: blood check
+      - run: blood test
+      - name: Build and upload
+        run: |
+          out=sun-nightlight-linux-${{ matrix.arch }}
+          mkdir sun-nightlight-release
+          blood build sun_nightlight.main -o sun-nightlight-release/sun-nightlight
+          cp -r systemd hyprsunset.conf README.md CHANGELOG.md LICENSE sun-nightlight-release/
+          tar czf "$out.tar.gz" --owner=0 --group=0 --transform 's/^sun-nightlight-release/sun-nightlight/' sun-nightlight-release
+          sha256sum "$out.tar.gz" > "$out.tar.gz.sha256"
+          gh release upload "$TAG" "$out.tar.gz" "$out.tar.gz.sha256"

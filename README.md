@@ -48,7 +48,7 @@ file or a polar night with no sunrise.
 
 ## Install
 
-You need Omarchy and [Blood](https://github.com/anomalyco/blood) 0.0.24, which needs Clang 16 or newer.
+You need Omarchy, on x86_64 or aarch64. To upgrade, see the [changelog](CHANGELOG.md).
 
 1. Set your location, if you haven't already. It has to include coordinates:
 
@@ -56,12 +56,11 @@ You need Omarchy and [Blood](https://github.com/anomalyco/blood) 0.0.24, which n
    omarchy weather location --set Home 40.7128,-74.0060
    ```
 
-2. Build and install the program:
+2. Download and install the program, or [build it yourself](#build-it-yourself):
 
    ```sh
-   git clone https://github.com/BraedenKilburn/omarchy-sun-nightlight
-   cd omarchy-sun-nightlight
-   blood build sun_nightlight.main -o sun-nightlight
+   curl -fL "https://github.com/BraedenKilburn/omarchy-sun-nightlight/releases/latest/download/sun-nightlight-linux-$(uname -m).tar.gz" | tar xz
+   cd sun-nightlight
    install -Dm 755 sun-nightlight ~/.local/bin/sun-nightlight
    ```
 
@@ -81,6 +80,17 @@ You need Omarchy and [Blood](https://github.com/anomalyco/blood) 0.0.24, which n
    ```
 
 To see the times it picked, run `journalctl --user -u sun-nightlight`.
+
+### Build it yourself
+
+This needs [Blood](https://github.com/anomalyco/blood) 0.0.24 and Clang 16 or newer. Do this in place of step 2:
+
+```sh
+git clone https://github.com/BraedenKilburn/omarchy-sun-nightlight
+cd omarchy-sun-nightlight
+blood build sun_nightlight.main -o sun-nightlight
+install -Dm 755 sun-nightlight ~/.local/bin/sun-nightlight
+```
 
 ## Use
 
