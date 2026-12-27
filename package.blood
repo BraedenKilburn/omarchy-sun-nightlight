@@ -1,7 +1,7 @@
 Package {
     name: "sun_nightlight"
     version: "0.2.0"
-    toolchain: "0.0.24"
+    toolchain: "0.0.25"
     entry: "sun_nightlight.main"
     caps: [.Clock, .Env, .Fs, .Process, .Stdio]
 }
