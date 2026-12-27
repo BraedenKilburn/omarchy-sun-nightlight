@@ -1,0 +1,36 @@
+namespace sun.tests
+
+/// Whether `got` is within two minutes of the published time `want`.
+priv fn near(got: Option<std.time.Timestamp>, want: str) -> bool fails { std.Malformed } {
+    let .Some(t) = got else { return false }
+    let off = t.ns - std.time.parse_rfc3339(want)?.ns
+    off < 120_000_000_000 && off > -120_000_000_000
+}
+
+test "New York in winter" {
+    let now = std.time.parse_rfc3339("2026-12-27T05:00:00Z")?
+    assert near(sun.next(.Sunrise, now, 40.7128, -74.006), "2026-12-27T12:18:55Z")?
+    assert near(sun.next(.Sunset, now, 40.7128, -74.006), "2026-12-27T21:35:24Z")?
+}
+
+test "Sydney, where the UTC date changes during the day" {
+    let now = std.time.parse_rfc3339("2026-06-20T14:00:00Z")?
+    assert near(sun.next(.Sunrise, now, -33.8688, 151.2093), "2026-06-20T20:59:55Z")?
+    assert near(sun.next(.Sunset, now, -33.8688, 151.2093), "2026-06-21T06:53:52Z")?
+}
+
+test "London in spring" {
+    let now = std.time.parse_rfc3339("2026-03-29T00:00:00Z")?
+    assert near(sun.next(.Sunrise, now, 51.5074, -0.1278), "2026-03-29T05:42:09Z")?
+    assert near(sun.next(.Sunset, now, 51.5074, -0.1278), "2026-03-29T18:28:22Z")?
+}
+
+test "after sunset, the next one is tomorrow's" {
+    let now = std.time.parse_rfc3339("2026-12-27T22:00:00Z")?
+    assert near(sun.next(.Sunset, now, 40.7128, -74.006), "2026-12-28T21:36:05Z")?
+}
+
+test "no sunrise in the polar night" {
+    let now = std.time.parse_rfc3339("2026-12-27T00:00:00Z")?
+    assert sun.next(.Sunrise, now, 78.2232, 15.6267) is .None
+}

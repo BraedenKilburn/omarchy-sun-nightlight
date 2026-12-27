@@ -1,0 +1,11 @@
+[Unit]
+Description=Update Night Light's sunset and sunrise times every day
+PartOf=graphical-session.target
+
+[Timer]
+# Midday, so the restart doesn't undo a manual toggle in the evening.
+OnCalendar=12:00
+Persistent=true
+
+[Install]
+WantedBy=graphical-session.target

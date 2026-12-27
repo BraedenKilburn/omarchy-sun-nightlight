@@ -1,0 +1,6 @@
+Package {
+    name: "sun_nightlight"
+    version: "0.1.0"
+    entry: "sun_nightlight.main"
+    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+}

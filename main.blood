@@ -1,0 +1,80 @@
+namespace sun_nightlight
+
+/// The part of Omarchy's `weather.json` this needs.
+@derive(Copy, std.Json)
+pub struct Place {
+    latitude: f64
+    longitude: f64
+}
+
+/// Why the schedule couldn't be updated, in words for the journal.
+@derive(Show)
+pub struct Problem { message: str }
+
+/// `t` as a local `HH:MM`, to the nearest minute.
+priv fn clock_time(t: std.time.Timestamp) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    let rounded = std.time.Timestamp { ns: t.ns + 30_000_000_000 }
+    std.time.format_civil(std.time.local(rounded)?, "%H:%M")
+}
+
+/// Puts the next sunrise and sunset into `hyprsunset.conf`, and restarts hyprsunset if that
+/// changed it.
+pub fn update(home: str) -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { Problem, std.sys.IoError, std.Malformed } {
+    let place_path = std.path.join(home, ".local/state/omarchy/settings/weather.json")
+    let place_text = std.sys.Fs.read_text(place_path)?
+    let place = std.json.decode<Place>(place_text) catch {
+        std.json.Bad { .. } => fail Problem { message: "no latitude and longitude in $place_path" }
+    }
+    let now = std.time.Timestamp { ns: std.time.wall_ns() }
+    let .Some(rise) = sun.next(.Sunrise, now, place.latitude, place.longitude) else {
+        fail Problem { message: "the sun doesn't rise in the next day; schedule left alone" }
+    }
+    let .Some(set) = sun.next(.Sunset, now, place.latitude, place.longitude) else {
+        fail Problem { message: "the sun doesn't set in the next day; schedule left alone" }
+    }
+    let sunrise = clock_time(rise)?
+    let sunset = clock_time(set)?
+
+    let conf_path = std.path.join(home, ".config/hypr/hyprsunset.conf")
+    let old = std.sys.Fs.read_text(conf_path)?
+    let new = config.set_times(old, sunrise, sunset) catch {
+        config.Missing.Day => fail Problem { message: "no profile with a time and identity in $conf_path" }
+        config.Missing.Night => fail Problem { message: "no profile with a time and temperature in $conf_path" }
+    }
+    if new == old { return "sunrise $sunrise, sunset $sunset: unchanged" }
+    std.sys.write_text(conf_path, new)?
+
+    // Not waiting matters at login, where hyprsunset.service itself waits for this program.
+    let restart = std.sys.command("systemctl")
+    restart.args = ["--user", "--no-block", "restart", "hyprsunset.service"]
+    let done = std.sys.Process.run_status(restart)?
+    if !(done.status is .Code(0)) {
+        fail Problem { message: "couldn't restart hyprsunset: ${done.stderr.trim()}" }
+    }
+    "sunrise $sunrise, sunset $sunset: updated"
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let .Some(home) = std.sys.Env.var("HOME") else {
+        std.sys.Stdio.eprintln("sun-nightlight: HOME isn't set")
+        return 1
+    }
+    try {
+        let summary = update(home)?
+        std.sys.Stdio.write_out("$summary\n")?
+        0
+    } catch {
+        Problem { message } => {
+            std.sys.Stdio.eprintln("sun-nightlight: $message")
+            1
+        }
+        std.sys.IoError { path, .. } => {
+            std.sys.Stdio.eprintln("sun-nightlight: couldn't use $path")
+            1
+        }
+        std.Malformed { .. } => {
+            std.sys.Stdio.eprintln("sun-nightlight: a file isn't valid UTF-8")
+            1
+        }
+    }
+}

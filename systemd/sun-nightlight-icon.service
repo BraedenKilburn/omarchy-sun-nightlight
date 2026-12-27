@@ -1,0 +1,15 @@
+[Unit]
+Description=Refresh Omarchy's Night Light icon when hyprsunset switches
+PartOf=graphical-session.target
+Before=hyprsunset.service
+ConditionEnvironment=OMARCHY_PATH
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+# hyprsunset logs a line just before each switch, but tells no one else. The sleep lets it finish.
+ExecStart=/bin/sh -c 'journalctl --user -u hyprsunset.service -f -n 0 -o cat | while read -r line; do case "$$line" in *"Switched to new profile"*|*"Applying profile"*) sleep 1; /usr/bin/omarchy-shell -q nightlight refresh;; esac; done'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

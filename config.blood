@@ -1,0 +1,58 @@
+namespace config
+
+/// `hyprsunset.conf` doesn't have the profile whose time should be set.
+@derive(Copy, Eq, Show)
+pub enum Missing {
+    /// No profile with `identity = true`.
+    Day
+    /// No profile with a `temperature`.
+    Night
+}
+
+/// The setting's name on a `name = value` line, or "" for comments and everything else.
+priv fn key(line: str) -> str {
+    let text = line.trim()
+    if text.starts_with("#") { return "" }
+    let at = text.find("=") ?? return ""
+    text[0..at].trim()
+}
+
+/// `text` with the day profile (`identity`) starting at `sunrise` and the night profile
+/// (`temperature`) at `sunset`, both `HH:MM`. Every other line is kept as it is.
+pub fn set_times(text: str, sunrise: str, sunset: str) -> str fails { Missing } {
+    let lines = text.split("\n")
+    let has_day = false
+    let has_night = false
+    let time_line: Option<u64> = .None
+    let is_day = false
+    let is_night = false
+    for i in 0..lines.len() {
+        let name = key(lines[i])
+        let trimmed = lines[i].trim()
+        if trimmed.starts_with("profile") {
+            time_line = .None
+            is_day = false
+            is_night = false
+        } else if name == "time" {
+            time_line = .Some(i)
+        } else if name == "identity" {
+            is_day = true
+        } else if name == "temperature" {
+            is_night = true
+        } else if trimmed == "}" {
+            if time_line is .Some(at) {
+                if is_night {
+                    lines[at] = "    time = $sunset"
+                    has_night = true
+                } else if is_day {
+                    lines[at] = "    time = $sunrise"
+                    has_day = true
+                }
+            }
+            time_line = .None
+        }
+    }
+    if !has_day { fail .Day }
+    if !has_night { fail .Night }
+    std.text.join(lines, "\n")
+}

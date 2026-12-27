@@ -1,0 +1,11 @@
+[Unit]
+Description=Set Night Light's schedule to today's sunset and sunrise
+Before=hyprsunset.service
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/sun-nightlight
+
+[Install]
+WantedBy=graphical-session.target

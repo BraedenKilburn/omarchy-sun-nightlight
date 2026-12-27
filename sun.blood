@@ -1,0 +1,67 @@
+namespace sun
+
+const DAY_NS: i64 = 86_400_000_000_000
+/// The sun's centre at sunrise and sunset, in degrees from overhead: 90 plus refraction and
+/// the sun's radius.
+const ZENITH: f64 = 90.833
+
+@derive(Copy, Eq, Show)
+pub enum Event {
+    Sunrise
+    Sunset
+}
+
+priv fn radians(deg: f64) -> f64 { deg * std.f64.PI / 180.0 }
+
+priv fn degrees(rad: f64) -> f64 { rad * 180.0 / std.f64.PI }
+
+/// NOAA's solar equations at `days` since the Unix epoch: the sun's declination in radians, and
+/// the equation of time in minutes.
+priv fn position(days: f64) -> (f64, f64) {
+    // Julian centuries since J2000.
+    let t = (days - 10957.5) / 36525.0
+    let mean_long = radians(std.f64.rem_euclid(280.46646 + t * (36000.76983 + t * 0.0003032), 360.0))
+    let anomaly = radians(357.52911 + t * (35999.05029 - 0.0001537 * t))
+    let eccentricity = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
+    let centre = std.f64.sin(anomaly) * (1.914602 - t * (0.004817 + 0.000014 * t)) + std.f64.sin(2.0 * anomaly) * (0.019993 - 0.000101 * t) + std.f64.sin(3.0 * anomaly) * 0.000289
+    let node = radians(125.04 - 1934.136 * t)
+    let apparent_long = mean_long + radians(centre - 0.00569 - 0.00478 * std.f64.sin(node))
+    let tilt = radians(23.439291 - 0.0130042 * t + 0.00256 * std.f64.cos(node))
+    let declination = std.f64.asin(std.f64.sin(tilt) * std.f64.sin(apparent_long))
+    let half = std.f64.sin(tilt / 2.0) / std.f64.cos(tilt / 2.0)
+    let y = half * half
+    let eq = y * std.f64.sin(2.0 * mean_long) - 2.0 * eccentricity * std.f64.sin(anomaly) + 4.0 * eccentricity * y * std.f64.sin(anomaly) * std.f64.cos(2.0 * mean_long) - 0.5 * y * y * std.f64.sin(4.0 * mean_long) - 1.25 * eccentricity * eccentricity * std.f64.sin(2.0 * anomaly)
+    (declination, 4.0 * degrees(eq))
+}
+
+/// When `event` happens on solar day `day` (days since the Unix epoch) at a place, or `None` when
+/// the sun stays up or down all day there. Latitude is north-positive, longitude east-positive.
+pub fn on_day(event: Event, day: i64, latitude: f64, longitude: f64) -> Option<std.time.Timestamp> {
+    let lat = radians(latitude)
+    let start = day.to_f64()
+    let at = start + 0.5 - longitude / 360.0
+    // Each pass reads the sun's position at the previous pass's answer.
+    for _ in 0..3 {
+        let (declination, eq_minutes) = position(at)
+        let cos_angle = std.f64.cos(radians(ZENITH)) / (std.f64.cos(lat) * std.f64.cos(declination)) - std.f64.sin(lat) * std.f64.sin(declination) / (std.f64.cos(lat) * std.f64.cos(declination))
+        if !(cos_angle >= -1.0 && cos_angle <= 1.0) { return .None }
+        let angle = degrees(std.f64.acos(cos_angle))
+        let signed = if event == .Sunrise { -angle } else { angle }
+        at = start + (720.0 + 4.0 * (signed - longitude) - eq_minutes) / 1440.0
+    }
+    let seconds = std.f64.round(at * 86400.0).to_i64()
+    .Some(std.time.Timestamp { ns: seconds * 1_000_000_000 })
+}
+
+/// The first `event` after `now`, or `None` when there isn't one in the next day or so (polar day
+/// or night).
+pub fn next(event: Event, now: std.time.Timestamp, latitude: f64, longitude: f64) -> Option<std.time.Timestamp> {
+    let today = now.ns / DAY_NS
+    for offset in 0..4 {
+        let day = today - 1 + offset.to_i64()
+        if on_day(event, day, latitude, longitude) is .Some(t) {
+            if t.ns > now.ns { return .Some(t) }
+        }
+    }
+    .None
+}
