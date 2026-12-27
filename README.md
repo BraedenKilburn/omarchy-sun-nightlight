@@ -118,3 +118,7 @@ blood check && blood lint
 [`sun.blood`](sun.blood) has the solar maths, [`config.blood`](config.blood) edits the config, and
 [`main.blood`](main.blood) connects them. The tests compare the results with published times for New York, Sydney and
 London. [`docs/demo.ts`](docs/demo.ts) draws the animation.
+
+## License
+
+[MIT](LICENSE)
