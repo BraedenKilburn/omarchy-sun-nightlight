@@ -1,5 +1,7 @@
 # 🌅 omarchy-sun-nightlight
 
+[![BloodPkg](https://bloodpkg.org/badge/braedenkilburn/omarchy-sun-nightlight.svg)](https://bloodpkg.org/pkg/braedenkilburn/omarchy-sun-nightlight/)
+
 **[Omarchy](https://omarchy.org)'s Night Light, on at sunset and off at sunrise, wherever you are.**
 
 ![Animation of one day: at noon the schedule is updated, at sunset the screen turns warm, and at sunrise it turns back](docs/demo.gif)
