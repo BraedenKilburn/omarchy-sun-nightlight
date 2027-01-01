@@ -22,14 +22,14 @@ runtime to start and no garbage collector.
 
 | One full run | |
 |---|---|
-| Time | **0.8 ms** |
-| Peak memory | **2.1 MB** |
-| Heap allocations | **21**, 2.6 KiB in total |
-| Program size | **545 KB** |
+| Time | **0.9 ms** |
+| Peak memory | **1.6 MB** |
+| Heap allocations | **30**, 3.4 KiB in total |
+| Program size | **392 KB** |
 
-For scale, `console.log("hi")` in Bun 1.5 took 3.3 ms and 12 MB on the same laptop, using a 143 MB runtime.
+For scale, `console.log("hi")` in Bun 1.5 took 4.9 ms and 12 MB on the same laptop, using a 143 MB runtime.
 
-<sub>Measured on an M1 running Arch Linux ARM, with Blood 0.0.24. Time and memory are medians of five runs in which the
+<sub>Measured on an M1 running Arch Linux ARM, with Blood 0.0.30. Time and memory are medians of about 600 runs in which the
 schedule was already up to date, so they don't include restarting hyprsunset. Allocations are from
 `blood profile --alloc`.</sub>
 
