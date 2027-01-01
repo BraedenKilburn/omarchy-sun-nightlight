@@ -2,6 +2,15 @@
 
 Versions follow `package.blood`: a patch is a fix, and a minor version adds something or needs you to act.
 
+## 0.2.1 - 2026-12-31
+
+Night Light works the same as in 0.2.0. To upgrade, repeat step 2 of the [install](README.md#install).
+
+### Changed
+
+- The program is about 30% smaller and uses about a quarter less memory, from building it with Blood 0.0.30.
+- Building it yourself on aarch64 needs Clang 18 or newer. x86_64 still needs 16.
+
 ## 0.2.0 - 2026-12-26
 
 ### To upgrade from 0.1.0
